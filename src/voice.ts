@@ -32,6 +32,8 @@ export const MALE_VOICES = [
   'David', 'Mark', 'George', 'James', 'Guy', 'Ryan',
 ];
 
+const PREFERRED_VOICES = ['Google UK English Male', 'Daniel', 'Alex', 'Aaron', 'Oliver', 'Gordon', 'Tom', 'David', 'Mark', 'George', 'James', 'Guy', 'Ryan'];
+
 // A voice is male if its name starts with a known male name, or contains the word "Male"
 // (for example "Google UK English Male").
 function isMale(v: SpeechSynthesisVoice): boolean {
@@ -53,9 +55,13 @@ function findVoice(): SpeechSynthesisVoice | null {
     const chosen = males.find((x) => x.name === settings.voiceName);
     if (chosen !== undefined) return chosen;
   }
-  // The preferred voice first: Chrome's "Google UK English Male", when it is there.
-  const preferred = males.find((v) => v.name.startsWith('Google UK English Male'));
-  return preferred ?? males[0] ?? null;
+  // The best male voice first: Chrome's "Google UK English Male", then the natural-sounding Mac voices.
+  // Novelty voices (Albert, Bruce, Junior, Rocko, ...) come last.
+  for (const name of PREFERRED_VOICES) {
+    const v = males.find((x) => x.name.startsWith(name));
+    if (v !== undefined) return v;
+  }
+  return males[0] ?? null;
 }
 
 // Runs the speech with a male voice, or does nothing when there is none. If the voice list has not
