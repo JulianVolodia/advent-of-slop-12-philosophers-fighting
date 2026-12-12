@@ -481,10 +481,17 @@ function attackOf(f: Fighter): Attack | null {
   }
 }
 
-function combat(att: Fighter, def: Fighter, key: Attack | null) {
-  if (att.hit || key === null) return;
+// The attack that is live this frame: making an attack, on its active frames, and not yet landed.
+function activeAttack(f: Fighter): Attack | null {
+  const key = attackOf(f);
+  if (key === null || f.hit) return null;
   const m = MOVES[key];
-  if (att.timer < m.from || att.timer > m.to) return;
+  return f.timer >= m.from && f.timer <= m.to ? key : null;
+}
+
+function combat(att: Fighter, def: Fighter, key: Attack | null) {
+  if (key === null) return;
+  const m = MOVES[key];
 
   const x1 = att.x + att.facing * m.rx[0];
   const x2 = att.x + att.facing * m.rx[1];
@@ -820,8 +827,8 @@ function updatePlay(cur: [Pad, Pad], edge: [Pad, Pad]) {
   stepFighter(a, cur[0], edge[0]);
   stepFighter(b, cur[1], edge[1]);
   separate(a, b);
-  const aMove = attackOf(a);
-  const bMove = attackOf(b);
+  const aMove = activeAttack(a);
+  const bMove = activeAttack(b);
   combat(a, b, aMove);
   combat(b, a, bMove);
 
@@ -1466,6 +1473,18 @@ function render() {
   drawSnow();
   drawBanner();
   ctx.restore();
+}
+
+// Test hook: with ?test in the address, the tests in tests/ can read the game state and set fighters.
+// It does nothing for an ordinary visit.
+if (new URLSearchParams(location.search).has('test')) {
+  (window as unknown as { __game: unknown }).__game = {
+    fighters: () => fighters,
+    banner: () => banner,
+    phase: () => phase,
+    sub: () => sub,
+    round: () => round,
+  };
 }
 
 // ---------- Loop ----------
