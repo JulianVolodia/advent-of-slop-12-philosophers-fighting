@@ -638,6 +638,25 @@ function updateMusicTarget() {
   wantFast = Math.min(a.hp, b.hp) < 30;
 }
 
+// The winner's line, in a low, deep voice. Browser speech cannot go through a Web Audio reverb,
+// so the reverb is imitated: a second, quieter copy of the line follows as a tail.
+function endgameVoice(line: string) {
+  if (muted || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const main = new SpeechSynthesisUtterance(line);
+  main.lang = 'en-US';
+  main.pitch = 0.45;
+  main.rate = 0.8;
+  main.volume = 1;
+  const tail = new SpeechSynthesisUtterance(line);
+  tail.lang = 'en-US';
+  tail.pitch = 0.4;
+  tail.rate = 0.7;
+  tail.volume = 0.2;
+  speechSynthesis.speak(main);
+  speechSynthesis.speak(tail);
+}
+
 function toggleMute() {
   muted = !muted;
   if (master !== null) master.gain.value = muted ? 0 : MASTER_GAIN;
@@ -678,7 +697,13 @@ function showBanner(text: string, color: string, t: number) {
   banner = { text, color, t };
 }
 
+// After the last round, the loser is shown as a gravestone (the player who died).
+let deadPid: 0 | 1 | null = null;
+let overT = 0;
+
 function startMatch() {
+  deadPid = null;
+  overT = 0;
   fighters = [makeFighter(0, cursor[0]), makeFighter(1, cursor[1])];
   round = 1;
   phase = 'play';
@@ -724,11 +749,16 @@ function endRound() {
 function matchOver() {
   const [a, b] = fighters;
   const w = a.wins >= 2 ? a : b;
+  const l = w === a ? b : a;
   phase = 'over';
-  const claim = pickClaim(w, 'punch');
-  w.balloon = { text: claim, age: 0 };
-  say(w.kind, 'punch', claim);
-  showBanner(`${thinker(w.kind).name.toUpperCase()} WINS THE ARGUMENT`, '#ffd34d', 1e9);
+  overT = 0;
+  deadPid = l.pid;
+  l.state = 'ko';
+  l.balloon = null;
+  w.balloon = { text: pickClaim(w, 'punch'), age: 0 };
+  const line = `${thinker(w.kind).name} wins the argument`;
+  showBanner(line.toUpperCase(), '#ffd34d', 1e9);
+  endgameVoice(line);
 }
 
 function updateSelect(edge: [Pad, Pad]) {
@@ -797,6 +827,7 @@ function update() {
   updateSparks();
   if (shake > 0) shake--;
   if (banner.t > 0) banner.t--;
+  if (phase === 'over') overT++;
 
   if (phase === 'title') {
     if (edge[0].start || edge[1].start) {
@@ -1350,10 +1381,39 @@ function drawSelect() {
   text('PUNCH: choose    KICK: back    LEFT / RIGHT: move', CX, 224, `bold 10px ${FONT}`, INK, 'center');
 }
 
+// A gravestone with a name on it: where the loser of the match ends up.
+function drawTombstone(f: Fighter, alpha: number) {
+  const x = Math.round(f.x);
+  const y = GROUND;
+  const name = thinker(f.kind).name.toUpperCase();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = '#8a93a6';
+  ctx.fillRect(x - 16, y - 40, 32, 40);
+  ctx.fillRect(x - 12, y - 46, 24, 6);
+  ctx.fillRect(x - 8, y - 50, 16, 4);
+  ctx.fillStyle = '#5d6679';
+  ctx.fillRect(x + 10, y - 40, 6, 40);
+  ctx.fillStyle = '#3e7a3a';
+  ctx.fillRect(x - 22, y - 4, 44, 6);
+  text('R.I.P.', x, y - 36, `bold 7px ${FONT}`, INK, 'center');
+  text(name, x, y - 27, `bold 5px ${FONT}`, INK, 'center');
+  ctx.globalAlpha = 1;
+}
+
+// The loser lies down for a moment, then becomes a gravestone.
+function drawFighterOrTomb(f: Fighter) {
+  if (phase === 'over' && f.pid === deadPid) {
+    if (overT < 45) drawBody(f);
+    else drawTombstone(f, Math.min(1, (overT - 45) / 30));
+    return;
+  }
+  drawBody(f);
+}
+
 function drawFight() {
   const [a, b] = fighters;
-  drawBody(a);
-  drawBody(b);
+  drawFighterOrTomb(a);
+  drawFighterOrTomb(b);
   drawBalloon(a);
   drawBalloon(b);
   drawSparks();
