@@ -23,7 +23,7 @@ export const settings: VoiceSettings = {
   announcerRate: 0.6,
   tailPitch: 0.68,
   tailRate: 1.3,
-  tailVolume: 0.15,
+  tailVolume: 0, // 0 turns the echo off
 };
 
 // Male voice names on macOS and common platforms. Any voice whose name starts with one of these is male.
@@ -107,7 +107,7 @@ export function speakAnnouncer(line: string, interrupt = true) {
     tail.rate = settings.tailRate;
     tail.volume = settings.tailVolume;
     speechSynthesis.speak(main);
-    speechSynthesis.speak(tail);
+    if (settings.tailVolume > 0) speechSynthesis.speak(tail);
   });
 }
 
