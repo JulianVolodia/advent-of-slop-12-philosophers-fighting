@@ -1,5 +1,5 @@
 // Voice test page (voice.html): play each kind of line and tune the voices with the sliders.
-import { availableVoices, settings, speakAnnouncer, speakClaim, stopSpeech, type VoiceSettings } from './voice';
+import { maleVoices, settings, speakAnnouncer, speakClaim, stopSpeech, type VoiceSettings } from './voice';
 
 const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app in voice.html');
@@ -33,7 +33,8 @@ voiceBox.append(voiceSelect);
 function fillVoices() {
   const current = settings.voiceName;
   voiceSelect.replaceChildren(el('option', { value: '' }, '(automatic: first male voice found)'));
-  const voices = availableVoices().slice().sort((a, b) => a.name.localeCompare(b.name));
+  // Male voices only.
+  const voices = maleVoices().slice().sort((a, b) => a.name.localeCompare(b.name));
   for (const v of voices) {
     const opt = el('option', { value: v.name }, `${v.name} (${v.lang})`);
     voiceSelect.append(opt);
@@ -113,5 +114,5 @@ typeBox.append(
 
 // Shows what the page can see, because some browsers have no voices.
 const info = el('p', { class: 'note' });
-info.textContent = `Voices found: ${availableVoices().length}. Speech starts only after a click.`;
+info.textContent = `Male voices found: ${maleVoices().length}. Without a male voice, nothing is spoken. Speech starts only after a click.`;
 app.append(info);

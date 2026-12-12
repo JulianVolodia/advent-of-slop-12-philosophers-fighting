@@ -1,5 +1,8 @@
 // The game's voices: the claims of the thinkers, and the announcer. Browser speech synthesis only,
 // no sound files. The settings object is shared with the voice test page (voice.html).
+//
+// Only male voices are used. If no male voice is installed, or the list of voices has not loaded yet,
+// nothing is spoken: the browser's default voice can be a female one, so it is never used.
 
 export interface VoiceSettings {
   voiceName: string; // a voice chosen on the test page; empty means the first male voice found
@@ -23,59 +26,74 @@ export const settings: VoiceSettings = {
   tailVolume: 0.2,
 };
 
-// Male Mac voices only. There is no generic fallback, because the default voice may be a female one.
-export const MALE_VOICES = ['Alex', 'Daniel', 'Fred', 'Ralph'];
+// Male voice names on macOS and common platforms. Any voice whose name starts with one of these is male.
+export const MALE_VOICES = [
+  'Alex', 'Daniel', 'Fred', 'Ralph', 'Tom', 'Aaron', 'Oliver', 'Gordon', 'Albert', 'Bruce', 'Eddy', 'Reed', 'Rocko', 'Junior',
+];
 
 export function availableVoices(): SpeechSynthesisVoice[] {
   if (!('speechSynthesis' in window)) return [];
   return speechSynthesis.getVoices();
 }
 
+export function maleVoices(): SpeechSynthesisVoice[] {
+  return availableVoices().filter((v) => MALE_VOICES.some((n) => v.name.startsWith(n)));
+}
+
 function findVoice(): SpeechSynthesisVoice | null {
-  const voices = availableVoices();
+  const males = maleVoices();
   if (settings.voiceName !== '') {
-    const chosen = voices.find((x) => x.name === settings.voiceName);
+    const chosen = males.find((x) => x.name === settings.voiceName);
     if (chosen !== undefined) return chosen;
   }
-  for (const n of MALE_VOICES) {
-    const v = voices.find((x) => x.name.startsWith(n));
-    if (v !== undefined) return v;
+  return males[0] ?? null;
+}
+
+// Runs the speech with a male voice, or does nothing when there is none. If the voice list has not
+// loaded yet, it waits for it and then tries again.
+function withMaleVoice(speak: (voice: SpeechSynthesisVoice) => void) {
+  if (!('speechSynthesis' in window)) return;
+  if (availableVoices().length === 0) {
+    speechSynthesis.addEventListener('voiceschanged', () => withMaleVoice(speak), { once: true });
+    return;
   }
-  return null;
+  const voice = findVoice();
+  if (voice !== null) speak(voice);
 }
 
 // A thinker's claim: squeaky. Each thinker has a slightly different pitch.
 export function speakClaim(kind: number, line: string) {
-  if (!('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(line);
-  u.lang = 'en-US';
-  u.voice = findVoice();
-  u.pitch = Math.min(2, Math.max(0, settings.claimPitch + (kind - 2.5) * 0.05));
-  u.rate = settings.claimRate;
-  speechSynthesis.speak(u);
+  withMaleVoice((voice) => {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(line);
+    u.lang = 'en-US';
+    u.voice = voice;
+    u.pitch = Math.min(2, Math.max(0, settings.claimPitch + (kind - 2.5) * 0.05));
+    u.rate = settings.claimRate;
+    speechSynthesis.speak(u);
+  });
 }
 
 // The announcer: low and deep, with a quiet second copy after it as the reverb.
 // Browser speech cannot go through a Web Audio reverb, so the reverb is imitated.
 export function speakAnnouncer(line: string, interrupt = true) {
-  if (!('speechSynthesis' in window)) return;
-  if (interrupt) speechSynthesis.cancel();
-  const voice = findVoice();
-  const main = new SpeechSynthesisUtterance(line);
-  main.lang = 'en-US';
-  main.voice = voice;
-  main.pitch = settings.announcerPitch;
-  main.rate = settings.announcerRate;
-  main.volume = 1;
-  const tail = new SpeechSynthesisUtterance(line);
-  tail.lang = 'en-US';
-  tail.voice = voice;
-  tail.pitch = settings.tailPitch;
-  tail.rate = settings.tailRate;
-  tail.volume = settings.tailVolume;
-  speechSynthesis.speak(main);
-  speechSynthesis.speak(tail);
+  withMaleVoice((voice) => {
+    if (interrupt) speechSynthesis.cancel();
+    const main = new SpeechSynthesisUtterance(line);
+    main.lang = 'en-US';
+    main.voice = voice;
+    main.pitch = settings.announcerPitch;
+    main.rate = settings.announcerRate;
+    main.volume = 1;
+    const tail = new SpeechSynthesisUtterance(line);
+    tail.lang = 'en-US';
+    tail.voice = voice;
+    tail.pitch = settings.tailPitch;
+    tail.rate = settings.tailRate;
+    tail.volume = settings.tailVolume;
+    speechSynthesis.speak(main);
+    speechSynthesis.speak(tail);
+  });
 }
 
 export function stopSpeech() {
