@@ -22,7 +22,7 @@ export const settings: VoiceSettings = {
   announcerPitch: 0.7,
   announcerRate: 0.6,
   tailPitch: 0.65,
-  tailRate: 0.5,
+  tailRate: 1.6,
   tailVolume: 0.2,
 };
 
