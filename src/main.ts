@@ -688,8 +688,8 @@ function say(kind: number, line: string) {
   const u = new SpeechSynthesisUtterance(line);
   u.lang = 'en-US';
   u.voice = findVoice(MALE_VOICES);
-  u.pitch = clamp(1.35 + (kind - 2.5) * 0.05, 0, 2);
-  u.rate = 1.1;
+  u.pitch = clamp(1.7 + (kind - 2.5) * 0.05, 0, 2);
+  u.rate = 1.15;
   speechSynthesis.speak(u);
 }
 
