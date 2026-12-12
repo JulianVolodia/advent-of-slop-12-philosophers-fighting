@@ -648,13 +648,13 @@ function endgameVoice(line: string, interrupt = true) {
   main.lang = 'en-US';
   main.voice = deep;
   main.pitch = 0.7;
-  main.rate = 0.8;
+  main.rate = 0.6;
   main.volume = 1;
   const tail = new SpeechSynthesisUtterance(line);
   tail.lang = 'en-US';
   tail.voice = deep;
   tail.pitch = 0.65;
-  tail.rate = 0.7;
+  tail.rate = 0.5;
   tail.volume = 0.2;
   speechSynthesis.speak(main);
   speechSynthesis.speak(tail);
