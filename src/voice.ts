@@ -17,12 +17,12 @@ export interface VoiceSettings {
 
 export const settings: VoiceSettings = {
   voiceName: '',
-  claimPitch: 1.7,
+  claimPitch: 2,
   claimRate: 1.15,
-  announcerPitch: 0.7,
-  announcerRate: 0.6,
-  tailPitch: 0.68,
-  tailRate: 1.3,
+  announcerPitch: 0.5,
+  announcerRate: 1,
+  tailPitch: 0,
+  tailRate: 0.3,
   tailVolume: 0, // 0 turns the echo off
 };
 
