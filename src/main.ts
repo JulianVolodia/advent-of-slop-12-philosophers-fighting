@@ -640,9 +640,9 @@ function updateMusicTarget() {
 
 // The winner's line, in a low, deep voice. Browser speech cannot go through a Web Audio reverb,
 // so the reverb is imitated: a second, quieter copy of the line follows as a tail.
-function endgameVoice(line: string) {
+function endgameVoice(line: string, interrupt = true) {
   if (muted || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
+  if (interrupt) speechSynthesis.cancel();
   const main = new SpeechSynthesisUtterance(line);
   main.lang = 'en-US';
   main.pitch = 0.45;
@@ -741,6 +741,9 @@ function endRound() {
   const ended = a.hp <= 0 || b.hp <= 0;
   if (winner === null) showBanner('DRAW', '#ffffff', 110);
   else showBanner(ended ? 'K.O.!' : 'TIME!', '#ff4d4d', 110);
+  // The K.O. is read in the same deep voice as the match winner. It waits behind the
+  // attacker's claim, which was just queued, so the claim is not cut off.
+  if (winner !== null && ended) endgameVoice('K.O.', false);
 
   sub = 'ko';
   subT = 0;
