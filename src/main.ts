@@ -643,7 +643,7 @@ function updateMusicTarget() {
 function endgameVoice(line: string, interrupt = true) {
   if (muted || !('speechSynthesis' in window)) return;
   if (interrupt) speechSynthesis.cancel();
-  const deep = findVoice(DEEP_VOICES);
+  const deep = findVoice(MALE_VOICES);
   const main = new SpeechSynthesisUtterance(line);
   main.lang = 'en-US';
   main.voice = deep;
@@ -667,9 +667,9 @@ function toggleMute() {
   showBanner(muted ? 'MUTED' : 'SOUND ON', '#ffffff', 60, null);
 }
 
-// Named Mac voices. The browser's default voice screeches at high pitch, so the voice is chosen by name.
-const SQUEAK_VOICES = ['Samantha', 'Karen', 'Moira', 'Tessa'];
-const DEEP_VOICES = ['Alex', 'Daniel', 'Fred', 'Ralph'];
+// Male Mac voices only, chosen by name. The claims use a high pitch on a male voice; the announcer
+// uses a low one. There is no generic fallback, because the default voice may be a female one.
+const MALE_VOICES = ['Alex', 'Daniel', 'Fred', 'Ralph'];
 
 function findVoice(names: string[]): SpeechSynthesisVoice | null {
   const voices = speechSynthesis.getVoices();
@@ -677,7 +677,7 @@ function findVoice(names: string[]): SpeechSynthesisVoice | null {
     const v = voices.find((x) => x.name.startsWith(n));
     if (v !== undefined) return v;
   }
-  return voices.find((x) => x.lang.startsWith('en')) ?? null;
+  return null;
 }
 
 // Every thinker's claim is squeaky, whatever the attack: punch, kick, or a jump attack.
@@ -687,7 +687,7 @@ function say(kind: number, line: string) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(line);
   u.lang = 'en-US';
-  u.voice = findVoice(SQUEAK_VOICES);
+  u.voice = findVoice(MALE_VOICES);
   u.pitch = clamp(1.35 + (kind - 2.5) * 0.05, 0, 2);
   u.rate = 1.1;
   speechSynthesis.speak(u);
