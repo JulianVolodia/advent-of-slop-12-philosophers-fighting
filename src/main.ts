@@ -790,6 +790,9 @@ function updatePlay(cur: [Pad, Pad], edge: [Pad, Pad]) {
 
   if (sub === 'ko') {
     subT++;
+    // Fighters keep falling during the K.O. pause, so nobody hangs in the air.
+    stepFighter(fighters[0], blankPad(), blankPad());
+    stepFighter(fighters[1], blankPad(), blankPad());
     if (subT >= 170) {
       if (fighters[0].wins >= 2 || fighters[1].wins >= 2) matchOver();
       else startRound();
