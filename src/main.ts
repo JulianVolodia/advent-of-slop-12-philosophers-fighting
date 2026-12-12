@@ -682,7 +682,9 @@ let prevIn: [Pad, Pad] = [blankPad(), blankPad()];
 // Pass speak = null for a line that should stay silent.
 function showBanner(text: string, color: string, t: number, speak: string | null = text) {
   banner = { text, color, t };
-  if (speak !== null) endgameVoice(speak, false);
+  // A new announcer line starts at once and cuts the previous line and its echo: browser speech is one
+  // queue, so waiting for the echo would delay the next line.
+  if (speak !== null) endgameVoice(speak, true);
 }
 
 // After the last round, the loser is shown as a gravestone (the player who died).
