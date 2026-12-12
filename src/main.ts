@@ -282,7 +282,7 @@ function padCount(): number {
 
 // ---------- Fighters ----------
 
-type State = 'idle' | 'walk' | 'jump' | 'block' | 'punch' | 'kick' | 'hurt' | 'ko';
+type State = 'idle' | 'walk' | 'jump' | 'jpunch' | 'jkick' | 'block' | 'punch' | 'kick' | 'hurt' | 'ko';
 
 interface Pose {
   kind: number;
@@ -319,10 +319,15 @@ interface Move {
   ry: [number, number]; // height of the hitbox, relative to the feet (negative is up)
 }
 
-const MOVES: Record<'punch' | 'kick', Move> = {
+// Kicks go for the head: the leg comes up to head height. A jump kick is a flying kick to the head.
+const MOVES = {
   punch: { total: 20, from: 5, to: 10, dmg: 7, rx: [10, 56], ry: [-66, -44] },
-  kick: { total: 30, from: 9, to: 15, dmg: 11, rx: [6, 50], ry: [-40, -12] },
-};
+  kick: { total: 30, from: 9, to: 15, dmg: 11, rx: [6, 54], ry: [-92, -66] },
+  jkick: { total: 40, from: 4, to: 22, dmg: 13, rx: [4, 52], ry: [-92, -62] },
+  jpunch: { total: 26, from: 4, to: 14, dmg: 6, rx: [10, 54], ry: [-70, -46] },
+} satisfies Record<string, Move>;
+
+type Attack = keyof typeof MOVES;
 
 function makeFighter(pid: 0 | 1, kind: number): Fighter {
   return {
@@ -393,7 +398,15 @@ function stepFighter(f: Fighter, inp: Pad, edge: Pad) {
     f.timer++;
     f.x += f.vx;
     if (f.timer >= MOVES[f.state].total) setState(f, 'idle');
-  } else if (f.state === 'jump') {
+  } else if (f.state === 'jump' || f.state === 'jkick' || f.state === 'jpunch') {
+    // In the air, punch and kick attack too; the attack lasts until the fighter lands.
+    if (f.state === 'jump' && edge.kick) {
+      f.hit = false;
+      setState(f, 'jkick');
+    } else if (f.state === 'jump' && edge.punch) {
+      f.hit = false;
+      setState(f, 'jpunch');
+    }
     f.timer++;
     f.vy += GRAVITY;
     f.y += f.vy;
@@ -440,7 +453,7 @@ function separate(a: Fighter, b: Fighter) {
 
 function combat(att: Fighter, def: Fighter) {
   if (att.hit) return;
-  if (att.state !== 'punch' && att.state !== 'kick') return;
+  if (att.state !== 'punch' && att.state !== 'kick' && att.state !== 'jkick' && att.state !== 'jpunch') return;
   const key = att.state;
   const m = MOVES[key];
   if (att.timer < m.from || att.timer > m.to) return;
@@ -461,7 +474,7 @@ function combat(att: Fighter, def: Fighter) {
   resolveHit(att, def, key, m.dmg);
 }
 
-function resolveHit(att: Fighter, def: Fighter, kind: 'punch' | 'kick', dmg: number) {
+function resolveHit(att: Fighter, def: Fighter, kind: Attack, dmg: number) {
   const blocked = def.state === 'block';
   spawnSparks(def.x - att.facing * 6, def.y - 52, blocked ? '#8fd3ff' : '#ffd34d');
 
@@ -471,14 +484,16 @@ function resolveHit(att: Fighter, def: Fighter, kind: 'punch' | 'kick', dmg: num
   } else {
     def.hp = Math.max(0, def.hp - dmg);
     setState(def, 'hurt');
-    def.vx = att.facing * (kind === 'kick' ? 5 : 3);
-    shake = kind === 'kick' ? 10 : 6;
+    const punching = kind === 'punch' || kind === 'jpunch';
+    def.vx = att.facing * (punching ? 3 : 5);
+    shake = punching ? 6 : 10;
   }
 
   // The attacker makes a claim.
-  const claim = pickClaim(att, kind);
+  const move = kind === 'punch' || kind === 'jpunch' ? 'punch' : 'kick';
+  const claim = pickClaim(att, move);
   att.balloon = { text: claim, age: 0 };
-  say(att.kind, kind, claim);
+  say(att.kind, move, claim);
 
   if (def.hp <= 0) {
     setState(def, 'ko');
@@ -1037,7 +1052,8 @@ function drawBody(p: Pose) {
   const f = p.facing;
   const ext = attackExtent(p);
   const swing = p.state === 'walk' ? (Math.floor(p.step / 5) % 2 === 0 ? 1 : -1) : 0;
-  const legTop = p.state === 'jump' ? -7 : -10;
+  const airborne = p.state === 'jump' || p.state === 'jpunch';
+  const legTop = airborne ? -7 : -10;
 
   ctx.save();
   ctx.translate(Math.round(p.x), Math.round(p.y));
@@ -1057,10 +1073,16 @@ function drawBody(p: Pose) {
 
   // Legs
   if (p.state === 'kick') {
+    // Standing leg, and the other leg raised to head height.
     put(-3, -10, 2, 10, th.pants);
-    const len = 2 + Math.round(ext * 11);
-    put(1, -8, len, 3, th.pants);
-    put(len, -8, 1, 4, INK);
+    const len = 3 + Math.round(ext * 13);
+    put(1, -27, len, 3, th.pants);
+    put(1 + len, -27, 1, 4, INK);
+  } else if (p.state === 'jkick') {
+    // Tucked legs in the air, one leg stretched out to the head.
+    put(-3, -7, 2, 7, th.pants);
+    put(1, -27, 16, 3, th.pants);
+    put(17, -27, 1, 4, INK);
   } else {
     const back = lift(swing < 0);
     const front = lift(swing > 0);
@@ -1087,6 +1109,12 @@ function drawBody(p: Pose) {
       put(4 + len, -18, 2, 2, SKIN);
       break;
     }
+    case 'jpunch':
+      // Tucked in the air, with the punching arm stretched forward.
+      put(-6, -24, 2, 8, th.coat);
+      put(4, -22, 14, 2, th.coat);
+      put(18, -22, 2, 2, SKIN);
+      break;
     case 'hurt':
       put(-7, -24, 2, 7, th.coat);
       put(5, -26, 2, 7, th.coat);
