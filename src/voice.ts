@@ -53,7 +53,9 @@ function findVoice(): SpeechSynthesisVoice | null {
     const chosen = males.find((x) => x.name === settings.voiceName);
     if (chosen !== undefined) return chosen;
   }
-  return males[0] ?? null;
+  // The preferred voice first: Chrome's "Google UK English Male", when it is there.
+  const preferred = males.find((v) => v.name.startsWith('Google UK English Male'));
+  return preferred ?? males[0] ?? null;
 }
 
 // Runs the speech with a male voice, or does nothing when there is none. If the voice list has not
