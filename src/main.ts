@@ -493,7 +493,7 @@ function resolveHit(att: Fighter, def: Fighter, kind: Attack, dmg: number) {
   const move = kind === 'punch' || kind === 'jpunch' ? 'punch' : 'kick';
   const claim = pickClaim(att, move);
   att.balloon = { text: claim, age: 0 };
-  say(att.kind, move, claim);
+  say(att.kind, claim);
 
   if (def.hp <= 0) {
     setState(def, 'ko');
@@ -643,14 +643,17 @@ function updateMusicTarget() {
 function endgameVoice(line: string, interrupt = true) {
   if (muted || !('speechSynthesis' in window)) return;
   if (interrupt) speechSynthesis.cancel();
+  const deep = findVoice(DEEP_VOICES);
   const main = new SpeechSynthesisUtterance(line);
   main.lang = 'en-US';
-  main.pitch = 0.45;
+  main.voice = deep;
+  main.pitch = 0.7;
   main.rate = 0.8;
   main.volume = 1;
   const tail = new SpeechSynthesisUtterance(line);
   tail.lang = 'en-US';
-  tail.pitch = 0.4;
+  tail.voice = deep;
+  tail.pitch = 0.65;
   tail.rate = 0.7;
   tail.volume = 0.2;
   speechSynthesis.speak(main);
@@ -664,14 +667,29 @@ function toggleMute() {
   showBanner(muted ? 'MUTED' : 'SOUND ON', '#ffffff', 60);
 }
 
-// A punch is quick and high; a kick is slow and low. Each thinker has a slightly different pitch.
-function say(kind: number, move: 'punch' | 'kick', line: string) {
+// Named Mac voices. The browser's default voice screeches at high pitch, so the voice is chosen by name.
+const SQUEAK_VOICES = ['Samantha', 'Karen', 'Moira', 'Tessa'];
+const DEEP_VOICES = ['Alex', 'Daniel', 'Fred', 'Ralph'];
+
+function findVoice(names: string[]): SpeechSynthesisVoice | null {
+  const voices = speechSynthesis.getVoices();
+  for (const n of names) {
+    const v = voices.find((x) => x.name.startsWith(n));
+    if (v !== undefined) return v;
+  }
+  return voices.find((x) => x.lang.startsWith('en')) ?? null;
+}
+
+// Every thinker's claim is squeaky, whatever the attack: punch, kick, or a jump attack.
+// Each thinker has a slightly different pitch.
+function say(kind: number, line: string) {
   if (muted || !('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(line);
   u.lang = 'en-US';
-  u.pitch = clamp((move === 'punch' ? 1.5 : 0.6) + (kind - 2.5) * 0.08, 0, 2);
-  u.rate = move === 'punch' ? 1.3 : 0.8;
+  u.voice = findVoice(SQUEAK_VOICES);
+  u.pitch = clamp(1.35 + (kind - 2.5) * 0.05, 0, 2);
+  u.rate = 1.1;
   speechSynthesis.speak(u);
 }
 
