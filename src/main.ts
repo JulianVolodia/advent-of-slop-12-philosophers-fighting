@@ -502,6 +502,8 @@ function resolveHit(att: Fighter, def: Fighter, kind: Attack, dmg: number) {
 }
 
 // ---------- Sound: music and voices ----------
+import { speakAnnouncer, speakClaim, stopSpeech } from './voice';
+
 // Music is synthesized with the Web Audio API, so there are no sound files. Whoever has more life
 // sets the mood: major and bright for player 1, minor and dark for player 2, a drone on a tie.
 // Voices use the browser's speech synthesis: a punch sounds quick and high, a kick slow and low.
@@ -641,56 +643,21 @@ function updateMusicTarget() {
 // The winner's line, in a low, deep voice. Browser speech cannot go through a Web Audio reverb,
 // so the reverb is imitated: a second, quieter copy of the line follows as a tail.
 function endgameVoice(line: string, interrupt = true) {
-  if (muted || !('speechSynthesis' in window)) return;
-  if (interrupt) speechSynthesis.cancel();
-  const deep = findVoice(MALE_VOICES);
-  const main = new SpeechSynthesisUtterance(line);
-  main.lang = 'en-US';
-  main.voice = deep;
-  main.pitch = 0.7;
-  main.rate = 0.6;
-  main.volume = 1;
-  const tail = new SpeechSynthesisUtterance(line);
-  tail.lang = 'en-US';
-  tail.voice = deep;
-  tail.pitch = 0.65;
-  tail.rate = 0.5;
-  tail.volume = 0.2;
-  speechSynthesis.speak(main);
-  speechSynthesis.speak(tail);
+  if (muted) return;
+  speakAnnouncer(line, interrupt);
 }
 
 function toggleMute() {
   muted = !muted;
   if (master !== null) master.gain.value = muted ? 0 : MASTER_GAIN;
-  if (muted && 'speechSynthesis' in window) speechSynthesis.cancel();
+  if (muted) stopSpeech();
   showBanner(muted ? 'MUTED' : 'SOUND ON', '#ffffff', 60, null);
 }
 
-// Male Mac voices only, chosen by name. The claims use a high pitch on a male voice; the announcer
-// uses a low one. There is no generic fallback, because the default voice may be a female one.
-const MALE_VOICES = ['Alex', 'Daniel', 'Fred', 'Ralph'];
-
-function findVoice(names: string[]): SpeechSynthesisVoice | null {
-  const voices = speechSynthesis.getVoices();
-  for (const n of names) {
-    const v = voices.find((x) => x.name.startsWith(n));
-    if (v !== undefined) return v;
-  }
-  return null;
-}
-
 // Every thinker's claim is squeaky, whatever the attack: punch, kick, or a jump attack.
-// Each thinker has a slightly different pitch.
 function say(kind: number, line: string) {
-  if (muted || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(line);
-  u.lang = 'en-US';
-  u.voice = findVoice(MALE_VOICES);
-  u.pitch = clamp(1.7 + (kind - 2.5) * 0.05, 0, 2);
-  u.rate = 1.15;
-  speechSynthesis.speak(u);
+  if (muted) return;
+  speakClaim(kind, line);
 }
 
 // ---------- Game flow ----------
