@@ -21,9 +21,9 @@ export const settings: VoiceSettings = {
   claimRate: 1.15,
   announcerPitch: 0.7,
   announcerRate: 0.6,
-  tailPitch: 0.65,
-  tailRate: 1.6,
-  tailVolume: 0.2,
+  tailPitch: 0.68,
+  tailRate: 1.3,
+  tailVolume: 0.15,
 };
 
 // Male voice names on macOS and common platforms. Any voice whose name starts with one of these is male.
