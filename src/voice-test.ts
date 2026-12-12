@@ -1,8 +1,11 @@
-// Voice test page (voice.html): play each kind of line and tune the voices with the sliders.
+// Voice test page (voice.html): play each kind of line, tune the voices with the sliders,
+// and export the values as JSON to paste into the settings in src/voice.ts.
 import { maleVoices, settings, speakAnnouncer, speakClaim, stopSpeech, type VoiceSettings } from './voice';
 
 const app = document.querySelector<HTMLElement>('#app');
 if (app === null) throw new Error('Missing #app in voice.html');
+
+const DEFAULTS: VoiceSettings = { ...settings };
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -24,26 +27,33 @@ function button(label: string, onClick: () => void): HTMLButtonElement {
   return b;
 }
 
+// ---------- Export (filled in below; sliders call it on every change) ----------
+
+const exportOut = el('textarea', { rows: '12', cols: '70', readonly: '' });
+function refreshExport() {
+  exportOut.value = JSON.stringify(settings, null, 2);
+}
+
 // ---------- Voice picker ----------
 
-const voiceBox = section('Voice');
+const voiceBox = section('Voice (male only)');
 const voiceSelect = el('select');
 voiceBox.append(voiceSelect);
 
 function fillVoices() {
   const current = settings.voiceName;
   voiceSelect.replaceChildren(el('option', { value: '' }, '(automatic: first male voice found)'));
-  // Male voices only.
   const voices = maleVoices().slice().sort((a, b) => a.name.localeCompare(b.name));
   for (const v of voices) {
-    const opt = el('option', { value: v.name }, `${v.name} (${v.lang})`);
-    voiceSelect.append(opt);
+    voiceSelect.append(el('option', { value: v.name }, `${v.name} (${v.lang})`));
   }
   voiceSelect.value = current;
+  refreshExport();
 }
 
 voiceSelect.addEventListener('change', () => {
   settings.voiceName = voiceSelect.value;
+  refreshExport();
 });
 fillVoices();
 if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', fillVoices);
@@ -61,24 +71,59 @@ const sliders: { key: keyof VoiceSettings; label: string; min: number; max: numb
   { key: 'tailVolume', label: 'Echo tail volume', min: 0, max: 1, step: 0.05 },
 ];
 
+const sliderRows: { key: keyof VoiceSettings; input: HTMLInputElement; show: () => void }[] = [];
+
 for (const s of sliders) {
   const value = el('span', {}, '');
   const input = el('input', { type: 'range', min: String(s.min), max: String(s.max), step: String(s.step) });
-  const current = settings[s.key];
-  if (typeof current === 'number') input.value = String(current);
   const show = () => {
     value.textContent = input.value;
   };
-  show();
   input.addEventListener('input', () => {
     const n = Number(input.value);
     if (typeof settings[s.key] === 'number') (settings[s.key] as number) = n;
     show();
+    refreshExport();
   });
+  sliderRows.push({ key: s.key, input, show });
   const row = el('label', {}, `${s.label}: `);
   row.append(input, ' ', value);
   sliderBox.append(row, el('br'));
 }
+
+function syncSliders() {
+  for (const r of sliderRows) {
+    const v = settings[r.key];
+    if (typeof v === 'number') r.input.value = String(v);
+    r.show();
+  }
+}
+syncSliders();
+
+// ---------- Export ----------
+
+const exportBox = section('Export');
+exportBox.append(exportOut, el('br'));
+const copyBtn = button('Copy values', () => {
+  void navigator.clipboard.writeText(exportOut.value).then(() => {
+    copyBtn.textContent = 'Copied';
+    setTimeout(() => {
+      copyBtn.textContent = 'Copy values';
+    }, 1200);
+  });
+});
+exportBox.append(
+  copyBtn,
+  ' ',
+  button('Reset to the game values', () => {
+    Object.assign(settings, DEFAULTS);
+    syncSliders();
+    voiceSelect.value = settings.voiceName;
+    refreshExport();
+  }),
+  el('p', { class: 'note' }, 'Paste these values into the settings object in src/voice.ts to make them the game\'s voices.'),
+);
+refreshExport();
 
 // ---------- Lines ----------
 
@@ -92,7 +137,7 @@ const claims: { name: string; kind: number; line: string }[] = [
   { name: 'Descartes', kind: 5, line: 'I think, therefore I punch.' },
 ];
 for (const c of claims) {
-  claimBox.append(button(`${c.name}`, () => speakClaim(c.kind, c.line)), ' ');
+  claimBox.append(button(c.name, () => speakClaim(c.kind, c.line)), ' ');
 }
 
 const announcerBox = section('Announcer (deep, with echo)');
