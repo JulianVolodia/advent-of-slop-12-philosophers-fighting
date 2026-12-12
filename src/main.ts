@@ -467,10 +467,22 @@ function separate(a: Fighter, b: Fighter) {
   b.x = clamp(b.x + s * push, STAGE_MIN, STAGE_MAX);
 }
 
-function combat(att: Fighter, def: Fighter) {
-  if (att.hit) return;
-  if (att.state !== 'punch' && att.state !== 'kick' && att.state !== 'jkick' && att.state !== 'jpunch') return;
-  const key = att.state;
+// The attack a fighter is making at the start of the frame, or null. Both attacks are read before any
+// hit is applied, so two fighters can knock each other out in the same frame (a draw).
+function attackOf(f: Fighter): Attack | null {
+  switch (f.state) {
+    case 'punch':
+    case 'kick':
+    case 'jkick':
+    case 'jpunch':
+      return f.state;
+    default:
+      return null;
+  }
+}
+
+function combat(att: Fighter, def: Fighter, key: Attack | null) {
+  if (att.hit || key === null) return;
   const m = MOVES[key];
   if (att.timer < m.from || att.timer > m.to) return;
 
@@ -807,8 +819,10 @@ function updatePlay(cur: [Pad, Pad], edge: [Pad, Pad]) {
   stepFighter(a, cur[0], edge[0]);
   stepFighter(b, cur[1], edge[1]);
   separate(a, b);
-  combat(a, b);
-  combat(b, a);
+  const aMove = attackOf(a);
+  const bMove = attackOf(b);
+  combat(a, b, aMove);
+  combat(b, a, bMove);
 
   if (a.hp <= 0 || b.hp <= 0 || clock <= 0) endRound();
 }
