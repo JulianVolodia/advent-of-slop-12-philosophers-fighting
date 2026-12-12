@@ -3,20 +3,44 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My Advent of AI Slop entry</title>
-    <meta name="description" content="Made for Advent of AI Slop, December 2026." />
+    <title>Philosophers Fighting</title>
+    <meta name="description" content="Two thinkers, two controllers, one Christmas tree. A pixel fighting game where every hit comes with a claim, made for Advent of AI Slop, December 2026." />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="My Advent of AI Slop entry" />
-    <meta property="og:description" content="Made for Advent of AI Slop, December 2026." />
+    <meta property="og:title" content="Philosophers Fighting" />
+    <meta property="og:description" content="Two thinkers, two controllers, one Christmas tree. Every hit comes with a claim." />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #05070d;
+      }
+      body {
+        overflow: hidden;
+      }
+      #app {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100vw;
+        height: 100vh;
+      }
+      .stage {
+        width: min(96vw, calc(96vh * 16 / 9));
+        height: auto;
+        image-rendering: pixelated;
+        touch-action: none;
+      }
+    </style>
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
   </head>
   <body>
     <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
-    <advent-badge day="1" name="Living fishtank"></advent-badge>
+    <advent-badge day="12" name="Philosophers fighting"></advent-badge>
     <main id="app"></main>
   </body>
 </html>

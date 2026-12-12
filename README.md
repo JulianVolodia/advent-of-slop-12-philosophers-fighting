@@ -1,32 +1,38 @@
-# My Advent of AI Slop entry
+# Philosophers Fighting
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+A pixel fighting game for [Advent of AI Slop](https://advent-of-slop.quesma.com), day 12 (December 2026). Two thinkers
+fight under a Christmas tree. Every hit makes the attacker speak: the speech balloon carries a claim, a parody of the
+thinker's ideas.
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+Play at `https://julianvolodia.github.io/advent-of-slop-12-philosophers-fighting/`.
 
-## Publishing
+## How to play
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+- Title: press Space, Enter or the Start button on a pad.
+- Choose a thinker with left and right, then punch to lock in. Kick steps back.
+- Best of three rounds. Punch hits for 7, kick for 11. Guarding cuts the damage to a fifth.
+- Player 1: A D move, W jump, S guard, F punch, G kick. Player 2: arrows, K punch, L kick.
+- Two gamepads: pad 1 is player 1, pad 2 is player 2. Left stick or d-pad moves, A punches, B kicks, X or down guards,
+  Y or up jumps, Start starts.
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+Thinkers: Nietzsche, Fromm, Socrates, Kant, Sartre, Descartes.
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+## Sources
 
-## More
+- No external pictures, sounds or fonts. The sprites, the tree and the snow are drawn in code.
+- The quotes in the speech balloons are invented parodies, written for this game. They borrow the names and a few ideas
+  of the thinkers and nothing else.
+- The font is the system monospace font.
 
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
+## How it was made
 
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+Made with Claude Code, using Claude Haiku 5.5 (`claude-haiku-5-5`). The game is one TypeScript file
+(`src/main.ts`) drawn on a canvas, with Vite and pnpm. Token count: not tracked.
+
+## Commands
 
 ```sh
 pnpm install
 pnpm dev      # http://localhost:5173/
-pnpm build
+pnpm build    # typecheck and build to dist/
 ```
