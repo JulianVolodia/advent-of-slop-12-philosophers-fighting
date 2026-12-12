@@ -511,7 +511,8 @@ function resolveHit(att: Fighter, def: Fighter, kind: Attack, dmg: number) {
     def.vx = att.facing * 2;
   } else {
     def.hp = Math.max(0, def.hp - dmg);
-    setState(def, 'hurt');
+    // A fighter who is attacking keeps the attack when hit, so two attacks that land together both count.
+    if (attackOf(def) === null) setState(def, 'hurt');
     const punching = kind === 'punch' || kind === 'jpunch';
     def.vx = att.facing * (punching ? 3 : 5);
     shake = punching ? 6 : 10;
