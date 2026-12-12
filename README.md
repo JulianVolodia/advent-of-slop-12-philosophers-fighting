@@ -15,11 +15,18 @@ Play at `https://julianvolodia.github.io/advent-of-slop-12-philosophers-fighting
 - Two gamepads: pad 1 is player 1, pad 2 is player 2. Left stick or d-pad moves, A punches, B kicks, X or down guards,
   Y or up jumps, Start starts.
 
+- M mutes the music and the voices.
+- The music follows the fight: when player 1 has more life it turns bright, when player 2 does it turns dark, and on
+  a tie it is a drone. It speeds up when the trailing fighter is under 30 life.
+- A punch and a kick make the thinker say different things, and the punch is spoken quicker and higher.
+
 Thinkers: Nietzsche, Fromm, Socrates, Kant, Sartre, Descartes.
 
 ## Sources
 
 - No external pictures, sounds or fonts. The sprites, the tree and the snow are drawn in code.
+- The music is synthesized in the browser with the Web Audio API. The voices are the browser's own speech synthesis,
+  so they sound different on each device.
 - The quotes in the speech balloons are invented parodies, written for this game. They borrow the names and a few ideas
   of the thinkers and nothing else.
 - The font is the system monospace font.

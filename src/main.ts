@@ -146,6 +146,58 @@ const THINKERS: Thinker[] = [
   },
 ];
 
+// What each thinker says after a kick. The punch claims are in THINKERS above.
+const KICK_CLAIMS: Record<string, string[]> = {
+  Nietzsche: [
+    'Whatever is falling, push! Also, that is my shin.',
+    'You have not yet become who you are, but your shin has.',
+    'The eternal return of this kick, forever and ever.',
+    'Beyond good and evil, and beyond your ribs.',
+    'God is dead, but this roundhouse is very much alive.',
+    'Joyful wisdom, delivered at knee height.',
+  ],
+  Fromm: [
+    'Love is an art, and this kick is a very clear sentence.',
+    'Freedom from your balance, freedom to fall.',
+    'Productive orientation: my foot is productive.',
+    'We market ourselves. This shin is for sale, and sold.',
+    'Escape from freedom, starting with your knee.',
+  ],
+  Socrates: [
+    'Tell me, friend, what is a kick? Ah, this one.',
+    'I am wiser than you only in that my foot is higher.',
+    'Know thyself, and then know your shin.',
+    'A kick that is not examined is not worth kicking.',
+    'Are you still standing? Then you misunderstood the question.',
+  ],
+  Kant: [
+    'Act only as if the leg you raise were a universal law.',
+    'Space and time are forms of intuition. So is this foot.',
+    'Kick so that your maxim would hold for everyone.',
+    'The categorical imperative has a shin.',
+    'The sublime is this kick, seen from below.',
+  ],
+  Sartre: [
+    'My leg is free, and you are the wall it chose.',
+    'The kick is absurd, and I am its author.',
+    'Bad faith: you claimed you were out of my range.',
+    'Nothingness enters through your ribs.',
+    'Existence kicks, essence falls.',
+  ],
+  Descartes: [
+    'I kick, therefore my foot exists.',
+    'Extension is what this leg has most of.',
+    'My mind is clear, and my leg is distinct.',
+    'I doubted your guard, and it was the wrong doubt.',
+    'Method, step three: the roundhouse.',
+  ],
+};
+
+function claimPool(kind: number, move: 'punch' | 'kick'): string[] {
+  const t = thinker(kind);
+  return move === 'punch' ? t.claims : KICK_CLAIMS[t.name] ?? t.claims;
+}
+
 function thinker(i: number): Thinker {
   const t = THINKERS[i];
   if (t === undefined) throw new Error(`No thinker ${i}`);
@@ -185,6 +237,7 @@ const usedCodes = new Set(Object.values(KEYS).flatMap((m) => Object.values(m).fl
 
 window.addEventListener('keydown', (e) => {
   if (usedCodes.has(e.code)) e.preventDefault();
+  if (e.code === 'KeyM' && !e.repeat) toggleMute();
   down.add(e.code);
 });
 window.addEventListener('keyup', (e) => down.delete(e.code));
@@ -320,8 +373,8 @@ function face(me: Fighter, other: Fighter) {
   me.facing = me.x <= other.x ? 1 : -1;
 }
 
-function pickClaim(f: Fighter): string {
-  const list = thinker(f.kind).claims;
+function pickClaim(f: Fighter, move: 'punch' | 'kick'): string {
+  const list = claimPool(f.kind, move);
   let i = Math.floor(Math.random() * list.length);
   if (i === f.lastClaim) i = (i + 1) % list.length;
   f.lastClaim = i;
@@ -423,12 +476,169 @@ function resolveHit(att: Fighter, def: Fighter, kind: 'punch' | 'kick', dmg: num
   }
 
   // The attacker makes a claim.
-  att.balloon = { text: pickClaim(att), age: 0 };
+  const claim = pickClaim(att, kind);
+  att.balloon = { text: claim, age: 0 };
+  say(att.kind, kind, claim);
 
   if (def.hp <= 0) {
     setState(def, 'ko');
     def.vx = att.facing * 4.5;
   }
+}
+
+// ---------- Sound: music and voices ----------
+// Music is synthesized with the Web Audio API, so there are no sound files. Whoever has more life
+// sets the mood: major and bright for player 1, minor and dark for player 2, a drone on a tie.
+// Voices use the browser's speech synthesis: a punch sounds quick and high, a kick slow and low.
+
+type Mode = 'p1' | 'p2' | 'even';
+
+interface Chord {
+  root: number; // MIDI note number
+  tones: number[]; // intervals above the root, for the arpeggio
+}
+
+const PROGRESSIONS: Record<Mode, Chord[]> = {
+  p1: [
+    { root: 48, tones: [0, 4, 7] }, // C
+    { root: 55, tones: [0, 4, 7] }, // G
+    { root: 45, tones: [0, 3, 7] }, // Am
+    { root: 53, tones: [0, 4, 7] }, // F
+  ],
+  p2: [
+    { root: 45, tones: [0, 3, 7] }, // Am
+    { root: 53, tones: [0, 4, 7] }, // F
+    { root: 50, tones: [0, 3, 7] }, // Dm
+    { root: 52, tones: [0, 4, 7] }, // E
+  ],
+  even: [
+    { root: 50, tones: [0, 3, 7] }, // Dm
+    { root: 46, tones: [0, 4, 7] }, // Bb
+  ],
+};
+
+let audio: AudioContext | null = null;
+let master: GainNode | null = null;
+let muted = false;
+let musicMode: Mode = 'even';
+let wantMode: Mode = 'even';
+let fast = false;
+let wantFast = false;
+let stepIndex = 0;
+let nextStepTime = 0;
+
+const MASTER_GAIN = 0.25;
+
+function mtof(midi: number): number {
+  return 440 * 2 ** ((midi - 69) / 12);
+}
+
+function ensureAudio() {
+  if (audio === null) {
+    const ctxA = new AudioContext();
+    const out = ctxA.createGain();
+    out.gain.value = muted ? 0 : MASTER_GAIN;
+    out.connect(ctxA.destination);
+    audio = ctxA;
+    master = out;
+    nextStepTime = ctxA.currentTime + 0.1;
+    window.setInterval(scheduleAhead, 25);
+  }
+  if (audio.state === 'suspended') void audio.resume();
+}
+
+function tone(ctxA: AudioContext, out: GainNode, freq: number, type: OscillatorType, t: number, dur: number, gain: number) {
+  const osc = ctxA.createOscillator();
+  const g = ctxA.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g);
+  g.connect(out);
+  osc.start(t);
+  osc.stop(t + dur + 0.05);
+}
+
+function kickDrum(ctxA: AudioContext, out: GainNode, t: number, gain: number) {
+  const osc = ctxA.createOscillator();
+  const g = ctxA.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(140, t);
+  osc.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+  osc.connect(g);
+  g.connect(out);
+  osc.start(t);
+  osc.stop(t + 0.22);
+}
+
+function playStep(ctxA: AudioContext, out: GainNode, step: number, t: number, stepDur: number) {
+  const bar = Math.floor(step / 16);
+  const beat = step % 16;
+  const prog = PROGRESSIONS[musicMode];
+  const chord = prog[bar % prog.length];
+  if (chord === undefined) return;
+
+  if (beat % 4 === 0) {
+    tone(ctxA, out, mtof(chord.root - 12), 'triangle', t, stepDur * 3.5, 0.5);
+    kickDrum(ctxA, out, t, musicMode === 'p2' ? 0.7 : 0.5);
+  }
+  const every = musicMode === 'even' ? 4 : 1;
+  if (beat % every === 0) {
+    const interval = chord.tones[beat % chord.tones.length] ?? 0;
+    const wave: OscillatorType = musicMode === 'p1' ? 'triangle' : musicMode === 'p2' ? 'sawtooth' : 'sine';
+    tone(ctxA, out, mtof(chord.root + 24 + interval), wave, t, stepDur * 1.6, musicMode === 'p2' ? 0.06 : 0.09);
+  }
+}
+
+function scheduleAhead() {
+  const ctxA = audio;
+  const out = master;
+  if (ctxA === null || out === null) return;
+  while (nextStepTime < ctxA.currentTime + 0.15) {
+    // The mood and the tempo change on a bar line, never in the middle of one.
+    if (stepIndex % 16 === 0) {
+      musicMode = wantMode;
+      fast = wantFast;
+    }
+    const stepDur = 60 / (fast ? 140 : 108) / 4;
+    playStep(ctxA, out, stepIndex, nextStepTime, stepDur);
+    nextStepTime += stepDur;
+    stepIndex++;
+  }
+}
+
+function updateMusicTarget() {
+  if (phase === 'title' || phase === 'select') {
+    wantMode = 'even';
+    wantFast = false;
+    return;
+  }
+  const [a, b] = fighters;
+  wantMode = a.hp === b.hp ? 'even' : a.hp > b.hp ? 'p1' : 'p2';
+  // The music speeds up when the trailing fighter is nearly out.
+  wantFast = Math.min(a.hp, b.hp) < 30;
+}
+
+function toggleMute() {
+  muted = !muted;
+  if (master !== null) master.gain.value = muted ? 0 : MASTER_GAIN;
+  if (muted && 'speechSynthesis' in window) speechSynthesis.cancel();
+  showBanner(muted ? 'MUTED' : 'SOUND ON', '#ffffff', 60);
+}
+
+// A punch is quick and high; a kick is slow and low. Each thinker has a slightly different pitch.
+function say(kind: number, move: 'punch' | 'kick', line: string) {
+  if (muted || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(line);
+  u.lang = 'en-US';
+  u.pitch = clamp((move === 'punch' ? 1.5 : 0.6) + (kind - 2.5) * 0.08, 0, 2);
+  u.rate = move === 'punch' ? 1.3 : 0.8;
+  speechSynthesis.speak(u);
 }
 
 // ---------- Game flow ----------
@@ -500,7 +710,9 @@ function matchOver() {
   const [a, b] = fighters;
   const w = a.wins >= 2 ? a : b;
   phase = 'over';
-  w.balloon = { text: pickClaim(w), age: 0 };
+  const claim = pickClaim(w, 'punch');
+  w.balloon = { text: claim, age: 0 };
+  say(w.kind, 'punch', claim);
   showBanner(`${thinker(w.kind).name.toUpperCase()} WINS THE ARGUMENT`, '#ffd34d', 1e9);
 }
 
@@ -564,6 +776,8 @@ function update() {
   const edge: [Pad, Pad] = [edgesOf(cur[0], prevIn[0]), edgesOf(cur[1], prevIn[1])];
   prevIn = cur;
 
+  if (BTNS.some((b) => edge[0][b] || edge[1][b])) ensureAudio();
+  updateMusicTarget();
   updateSnow();
   updateSparks();
   if (shake > 0) shake--;
@@ -1065,7 +1279,7 @@ function drawTitle() {
   const lines = [
     'P1  A D move   W jump   S guard   F punch   G kick',
     'P2  arrows move   UP jump   DOWN guard   K punch   L kick',
-    'Gamepads: pad 1 is player 1, pad 2 is player 2',
+    'Gamepads: pad 1 = player 1, pad 2 = player 2.   M: mute',
   ];
   lines.forEach((l, i) => text(l, CX, 142 + i * 20, `10px ${FONT}`, '#f6ecd6', 'center'));
 
