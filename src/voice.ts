@@ -29,7 +29,14 @@ export const settings: VoiceSettings = {
 // Male voice names on macOS and common platforms. Any voice whose name starts with one of these is male.
 export const MALE_VOICES = [
   'Alex', 'Daniel', 'Fred', 'Ralph', 'Tom', 'Aaron', 'Oliver', 'Gordon', 'Albert', 'Bruce', 'Eddy', 'Reed', 'Rocko', 'Junior',
+  'David', 'Mark', 'George', 'James', 'Guy', 'Ryan',
 ];
+
+// A voice is male if its name starts with a known male name, or contains the word "Male"
+// (for example "Google UK English Male").
+function isMale(v: SpeechSynthesisVoice): boolean {
+  return MALE_VOICES.some((n) => v.name.startsWith(n)) || /\bMale\b/i.test(v.name);
+}
 
 export function availableVoices(): SpeechSynthesisVoice[] {
   if (!('speechSynthesis' in window)) return [];
@@ -37,7 +44,7 @@ export function availableVoices(): SpeechSynthesisVoice[] {
 }
 
 export function maleVoices(): SpeechSynthesisVoice[] {
-  return availableVoices().filter((v) => MALE_VOICES.some((n) => v.name.startsWith(n)));
+  return availableVoices().filter(isMale);
 }
 
 function findVoice(): SpeechSynthesisVoice | null {
