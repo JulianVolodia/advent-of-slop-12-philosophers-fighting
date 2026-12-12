@@ -395,6 +395,15 @@ function pickClaim(f: Fighter, move: 'punch' | 'kick'): string {
 
 function stepFighter(f: Fighter, inp: Pad, edge: Pad) {
   f.vx *= 0.8;
+  // A fighter who is in the air but not jumping (for example, hit while jumping) keeps falling.
+  if (f.y < GROUND && f.state !== 'jump' && f.state !== 'jkick' && f.state !== 'jpunch') {
+    f.vy += GRAVITY;
+    f.y += f.vy;
+    if (f.y >= GROUND) {
+      f.y = GROUND;
+      f.vy = 0;
+    }
+  }
   if (f.state === 'ko') {
     f.x += f.vx;
   } else if (f.state === 'hurt') {
