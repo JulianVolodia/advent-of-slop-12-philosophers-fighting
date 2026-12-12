@@ -238,6 +238,11 @@ const usedCodes = new Set(Object.values(KEYS).flatMap((m) => Object.values(m).fl
 window.addEventListener('keydown', (e) => {
   if (usedCodes.has(e.code)) e.preventDefault();
   if (e.code === 'KeyM' && !e.repeat) toggleMute();
+  // Esc on the select screen goes back to the title screen.
+  if (e.code === 'Escape' && phase === 'select') {
+    phase = 'title';
+    locked = [false, false];
+  }
   down.add(e.code);
 });
 window.addEventListener('keyup', (e) => down.delete(e.code));
