@@ -1375,7 +1375,10 @@ function drawSelect() {
     // Who is on this card: one label per player, stacked when both stand on it.
     for (const pid of [0, 1] as const) {
       if (cursor[pid] !== i) continue;
-      const label = locked[pid] ? `P${pid + 1} READY` : `P${pid + 1}`;
+      // Until a player confirms, the label flashes and shows the key that confirms: F for P1, K for P2.
+      const key = pid === 0 ? 'F' : 'K';
+      const label = locked[pid] ? `P${pid + 1} READY` : `P${pid + 1} (${key})`;
+      if (!locked[pid] && Math.floor(frame / 15) % 2 === 1) continue;
       const color = pid === 0 ? '#ff7a7a' : '#7fbfff';
       text(label, x + 36, y + 156 + pid * 8, `bold 8px ${FONT}`, color, 'center', true);
     }
