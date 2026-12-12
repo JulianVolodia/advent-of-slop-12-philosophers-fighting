@@ -664,7 +664,7 @@ function toggleMute() {
   muted = !muted;
   if (master !== null) master.gain.value = muted ? 0 : MASTER_GAIN;
   if (muted && 'speechSynthesis' in window) speechSynthesis.cancel();
-  showBanner(muted ? 'MUTED' : 'SOUND ON', '#ffffff', 60);
+  showBanner(muted ? 'MUTED' : 'SOUND ON', '#ffffff', 60, null);
 }
 
 // Named Mac voices. The browser's default voice screeches at high pitch, so the voice is chosen by name.
@@ -711,8 +711,11 @@ let shake = 0;
 let frame = 0;
 let prevIn: [Pad, Pad] = [blankPad(), blankPad()];
 
-function showBanner(text: string, color: string, t: number) {
+// Announcer lines (ROUND, FIGHT!, K.O., TIME!, DRAW, the winner) are read in the deep voice.
+// Pass speak = null for a line that should stay silent.
+function showBanner(text: string, color: string, t: number, speak: string | null = text) {
   banner = { text, color, t };
+  if (speak !== null) endgameVoice(speak, false);
 }
 
 // After the last round, the loser is shown as a gravestone (the player who died).
@@ -759,9 +762,6 @@ function endRound() {
   const ended = a.hp <= 0 || b.hp <= 0;
   if (winner === null) showBanner('DRAW', '#ffffff', 110);
   else showBanner(ended ? 'K.O.!' : 'TIME!', '#ff4d4d', 110);
-  // The K.O. is read in the same deep voice as the match winner. It waits behind the
-  // attacker's claim, which was just queued, so the claim is not cut off.
-  if (winner !== null && ended) endgameVoice('K.O.', false);
 
   sub = 'ko';
   subT = 0;
@@ -778,8 +778,7 @@ function matchOver() {
   l.balloon = null;
   w.balloon = { text: pickClaim(w, 'punch'), age: 0 };
   const line = `${thinker(w.kind).name} wins the argument`;
-  showBanner(line.toUpperCase(), '#ffd34d', 1e9);
-  endgameVoice(line);
+  showBanner(line.toUpperCase(), '#ffd34d', 1e9, line);
 }
 
 function updateSelect(edge: [Pad, Pad]) {
