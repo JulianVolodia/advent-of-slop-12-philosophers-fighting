@@ -238,10 +238,12 @@ const usedCodes = new Set(Object.values(KEYS).flatMap((m) => Object.values(m).fl
 window.addEventListener('keydown', (e) => {
   if (usedCodes.has(e.code)) e.preventDefault();
   if (e.code === 'KeyM' && !e.repeat) toggleMute();
-  // Esc on the select screen goes back to the title screen.
-  if (e.code === 'Escape' && phase === 'select') {
+  // Esc goes back to the title screen from the select screen, a match, or the end-of-match screen.
+  if (e.code === 'Escape' && phase !== 'title') {
     phase = 'title';
     locked = [false, false];
+    banner.t = 0;
+    stopSpeech();
   }
   down.add(e.code);
 });
